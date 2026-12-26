@@ -15,7 +15,7 @@
 use std::ffi::OsString;
 #[cfg(unix)]
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
-#[cfg(target_os = "wasi")]
+#[cfg(all(target_os = "wasi", not(target_env = "p2")))]
 use std::os::wasi::ffi::{OsStrExt, OsStringExt};
 #[cfg(windows)]
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
@@ -103,7 +103,7 @@ impl<'a> Convert<OsString, Cow<'a, NativeIntStr>> for NCvt {
 
         #[cfg(not(windows))]
         {
-            Cow::Owned(f.into_vec())
+            Cow::Owned(f.into_encoded_bytes())
         }
     }
 }
@@ -142,7 +142,7 @@ pub fn to_native_int_representation(input: &OsStr) -> Cow<'_, NativeIntStr> {
 
     #[cfg(not(windows))]
     {
-        Cow::Borrowed(input.as_bytes())
+        Cow::Borrowed(input.as_encoded_bytes())
     }
 }
 
@@ -156,8 +156,8 @@ pub fn from_native_int_representation(input: Cow<'_, NativeIntStr>) -> Cow<'_, O
     #[cfg(not(windows))]
     {
         match input {
-            Cow::Borrowed(borrow) => Cow::Borrowed(OsStr::from_bytes(borrow)),
-            Cow::Owned(own) => Cow::Owned(OsString::from_vec(own)),
+            Cow::Borrowed(borrow) => os_str_from_bytes(borrow),
+            Cow::Owned(own) => Cow::Owned(from_native_int_representation_owned(own)),
         }
     }
 }
@@ -169,9 +169,29 @@ pub fn from_native_int_representation_owned(input: NativeIntString) -> OsString 
         OsString::from_wide(&input)
     }
 
-    #[cfg(not(windows))]
+    #[cfg(all(target_os = "wasi", target_env = "p2"))]
+    {
+        os_str_from_bytes(&input).into_owned()
+    }
+
+    #[cfg(not(any(windows, all(target_os = "wasi", target_env = "p2"))))]
     {
         OsString::from_vec(input)
+    }
+}
+
+#[cfg(not(any(windows, all(target_os = "wasi", target_env = "p2"))))]
+fn os_str_from_bytes(bytes: &[u8]) -> Cow<'_, OsStr> {
+    Cow::Borrowed(OsStr::from_bytes(bytes))
+}
+
+/// `std::os::wasi::ffi` is unstable on `wasip2`. Arguments and environment
+/// variables are always UTF-8 there, so the conversion through `str` is lossless.
+#[cfg(all(target_os = "wasi", target_env = "p2"))]
+fn os_str_from_bytes(bytes: &[u8]) -> Cow<'_, OsStr> {
+    match String::from_utf8_lossy(bytes) {
+        Cow::Borrowed(str) => Cow::Borrowed(OsStr::new(str)),
+        Cow::Owned(string) => Cow::Owned(OsString::from(string)),
     }
 }
 

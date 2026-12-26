@@ -29,11 +29,15 @@ use uucore::translate;
 
 use clap::{Arg, ArgAction, ArgMatches, Command, builder::ValueParser, value_parser};
 use filetime::FileTime;
+#[cfg(not(target_os = "wasi"))]
+use filetime::{set_file_times, set_symlink_file_times};
 use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
 #[cfg(unix)]
 use nix::sys::stat::{Mode, SFlag, dev_t, mknod as nix_mknod, mode_t};
 
 use platform::copy_on_write;
+#[cfg(target_os = "wasi")]
+use platform::{set_file_times, set_symlink_file_times};
 use uucore::backup_control::backup_would_destroy_source;
 use uucore::display::Quotable;
 use uucore::error::{UError, UResult, UUsageError, set_exit_code, strip_errno};
@@ -2087,9 +2091,9 @@ pub(crate) fn copy_attributes(
         #[cfg(not(unix))]
         let no_open = dest.is_symlink();
         if no_open {
-            filetime::set_symlink_file_times(dest, atime, mtime)?;
+            set_symlink_file_times(dest, atime, mtime)?;
         } else {
-            filetime::set_file_times(dest, atime, mtime)?;
+            set_file_times(dest, atime, mtime)?;
         }
 
         Ok(())

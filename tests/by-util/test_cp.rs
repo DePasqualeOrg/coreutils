@@ -3208,6 +3208,33 @@ fn test_cp_preserve_timestamps() {
     assert_eq!(src_mtime, dst_mtime);
 }
 
+/// The `filetime` crate cannot set times on WASI, so `cp` has its own backend there.
+#[rstest]
+#[case::file(&["--preserve=timestamps", "source/file", "copy"], "source/file")]
+#[case::directory(&["-R", "--preserve=timestamps", "source", "copy"], "source")]
+#[case::symlink(&["-P", "--preserve=timestamps", "link", "copy"], "link")]
+#[case::dereferenced(&["-L", "--preserve=timestamps", "link", "copy"], "source/file")]
+#[case::symbolic_link(&["-s", "--preserve=timestamps", "source/file", "copy"], "source/file")]
+#[cfg(wasi_runner)]
+fn test_cp_wasi_preserve_timestamps(#[case] args: &[&str], #[case] times_from: &str) {
+    use filetime::FileTime;
+    let (at, mut ucmd) = at_and_ucmd!();
+    at.mkdir("source");
+    at.write("source/file", "contents");
+    at.relative_symlink_file("source/file", "link");
+    for (path, seconds) in [("source/file", 1_000), ("source", 2_000), ("link", 3_000)] {
+        let time = FileTime::from_unix_time(1_000_000_000 + seconds, 123_456_789);
+        filetime::set_symlink_file_times(at.plus(path), time, time).unwrap();
+    }
+    let modified =
+        |path| FileTime::from_last_modification_time(&at.plus(path).symlink_metadata().unwrap());
+
+    ucmd.args(args).succeeds().no_output();
+
+    assert_eq!(modified("copy"), modified(times_from));
+    assert_eq!(modified("source/file").unix_seconds(), 1_000_001_000);
+}
+
 #[test]
 #[cfg(any(target_os = "linux", target_os = "android"))]
 fn test_cp_no_preserve_timestamps() {

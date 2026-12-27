@@ -2,11 +2,11 @@
 
 # WASI PR tracking
 
-`stacked-prs` is the downstream integration branch that `wasm-tools` builds for `swift-wasm-runtime`. It is not intended to be submitted as one PR. Its base is `upstream/main` at `db3d0177b` (December 26, 2026), and earlier tips are kept at `refs/maintenance/<date>/stacked-prs` and in the local `backup/` branches.
+`stacked-prs` is the downstream integration branch that `wasm-tools` builds for `swift-wasm-runtime`. It is not intended to be submitted as one PR. Its base is `upstream/main` at `86932706a` (December 27, 2026), and earlier tips are kept at `refs/maintenance/<date>/stacked-prs`.
 
 ## Layers
 
-1. `sort`: draft PR [#13806](https://github.com/uutils/coreutils/pull/13806), ported to the current base. See `SORT_WASI_SIX_PR_PLAN.md`. The PR's own branch has not been rebased.
+1. `sort`: draft PR [#13806](https://github.com/uutils/coreutils/pull/13806), whose head is this branch's first commit. See `SORT_WASI_SIX_PR_PLAN.md`.
 2. `cp`: a WASI backend for setting timestamps, which is item D of `CP_UPDATE_TIMESTAMPS_PR_PLAN.md`. It replaces the larger metadata layer from closed PR #13913: upstream now reads source times, ignores unsupported optional metadata and accepts `--reflink=auto` on WASI, and the cross-platform fixes belong to #14892 and #14893, so they are not duplicated here.
 3. The WASI test-gap documentation, the local integration helper and a WASIp2 string conversion in `env` that builds with stable Rust.
 4. This tracking documentation.

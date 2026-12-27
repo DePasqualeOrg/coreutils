@@ -4,7 +4,7 @@
 
 ## Context
 
-Draft PR [#13913](https://github.com/uutils/coreutils/pull/13913) combined WASI timestamp support with several cross-platform `cp` fixes. On September 27, 2026 its tests were run against `upstream/main` at `f24d6aa07` in the Linux container, natively and under wasmtime, and every scenario was compared with GNU coreutils 9.7 (Debian trixie) and 9.1. Most of its fixes are still needed, and two of them turned out to be cross-platform bugs rather than WASI gaps. This plan replaces #13913 with small PRs, one per defect. None of the defects has an upstream issue.
+Draft PR [#13913](https://github.com/uutils/coreutils/pull/13913) combined WASI timestamp support with several cross-platform `cp` fixes, and was closed in favor of the small PRs below, one per defect. Each defect was confirmed against GNU coreutils 9.7 and has no upstream issue.
 
 Maintainers prefer small PRs, so each PR fixes one defect and carries its own tests. Draft PRs open with the preamble "Please ignore this PR until it is marked as ready for review.", a horizontal rule, and a short description; they are not monitored until the owner marks them ready.
 
@@ -12,17 +12,12 @@ Maintainers prefer small PRs, so each PR fixes one defect and carries its own te
 
 | PR | Title | Depends on | Status |
 |---|---|---|---|
-| A0 | [#14891](https://github.com/uutils/coreutils/pull/14891) `cp: keep copying a directory after skipping a file` | – | Merged (2026-10-03) |
-| A | [#14893](https://github.com/uutils/coreutils/pull/14893) `cp: decide an --update=older skip before touching the destination` | A0 (merged) | Closed by the maintainer on December 24 as conflicting |
-| B | [#14892](https://github.com/uutils/coreutils/pull/14892) `cp: preserve the source's access time` | – | Closed by the maintainer on December 24 as stale |
+| A | [#14893](https://github.com/uutils/coreutils/pull/14893) `cp: decide an --update=older skip before touching the destination` | – | Closed by the maintainer on December 24, 2026 as conflicting; the owner has asked to reopen it |
+| B | [#14892](https://github.com/uutils/coreutils/pull/14892) `cp: preserve the source's access time` | – | Closed by the maintainer on December 24, 2026 as stale; the owner has asked to reopen it |
 | C | `cp: preserve directory access times` | B merged | Planned |
 | D | `cp: preserve timestamps on WASI` | – | Not submitted; carried by `stacked-prs` |
 
-PR [#13913](https://github.com/uutils/coreutils/pull/13913) was closed on September 27, 2026, pointing to A0, A and B.
-
-### A0: recursive copy stops at the first skipped file
-
-`copy_directory` propagates every `copy_direntry` error with `?`, and a skip is reported as `CpError::Skipped`. `cp -R -n`, `cp -R --update=none` and a declined `cp -R -i` therefore stop at the first existing file and leave the rest of the tree uncopied; `-n` and `--update=none` still exit 0. GNU copies the remaining files and exits 1 only after a declined prompt. The fix treats a skip in `copy_direntry` as "not copied" and continues, keeping exit status 1 for a declined prompt. PR A needs this, because it reports `--update=older` skips the same way.
+A0, [#14891](https://github.com/uutils/coreutils/pull/14891) `cp: keep copying a directory after skipping a file`, is merged. Local rebases of A and B onto a newer `main` are on `rebased/cp-update-older-skip-first` and `rebased/cp-preserve-file-atime`.
 
 ### A: `--update=older` touches the destination before deciding to skip
 
@@ -76,26 +71,7 @@ These are pre-existing and outside A and B. Each needs its own GNU check and PR.
 - The WASI-only source time snapshots for `--progress`: B and C fix the cause on every platform.
 - The guard against truncating through a symlink destination when SELinux context preservation fails: it may be a real bug, but it has no test and cannot be verified without an SELinux host.
 
-## Checklist
+## Remaining work
 
-- [x] A0 implemented, reviewed, tested natively and under wasmtime, and opened as a draft.
-- [x] A implemented on A0, reviewed, tested, and opened as a draft.
-- [x] B implemented, reviewed, tested, and opened as a draft.
-- [x] #13913 closed with links to A0, A and B.
-- [x] A0 merged; A rebased onto `main` (2026-10-03).
-- [x] B marked ready for review, and the maintainer's review addressed (2026-10-03).
-- [x] A rebased onto `main` again after upstream's relative-symlink check, reviewed in four rounds and tested natively and under wasmtime (2026-11-05).
-- [x] A reworked for Sylvestre's November 6 review: the `--update=older` skip is decided in one place at the top of `copy_file` (`update_keeps_dest`), which leaves a same-file destination and a dangling symlink the copy would write through to the existing errors, as GNU 9.7 does. Rebased, reviewed and tested natively and under wasmtime.
-- [x] A reworked for Sylvestre's November 19 comments: `copy_file` computes `writes_through_dangling_symlink` once for `update_keeps_dest` and the dangling-symlink error, and `source_info` once for the hard-link lookup and the record of a skipped destination, which is now made only when hard links are preserved. Rebased, reviewed in three rounds, tested natively and under wasmtime, and force-pushed.
-- [x] A reworked for Sylvestre's November 21 comments in a second commit, `0004fbdd5`: `copy_file` stats the source once at its top and passes the metadata to `update_keeps_dest`, and a `remove_destination` variable replaces four `matches!`. An unstatable source now fails before `--update=none`, `--remove-destination`, `-i` or `-s` act on `dest`, as GNU does; `test_cp_missing_source_fails_before_touching_destination` covers it and fails on the previous code. Tested natively (macOS) and under wasmtime, where only the known trailing-slash failure remains; pushed without a reply.
-- [x] B rebased onto `main` and tested natively and under wasmtime (2026-11-05).
-- [ ] C and D implemented after B merges.
-
-## Decision record
-
-- 2026-09-27: #13913's tests were run against current upstream and compared with GNU. The draft was split by defect instead of by mechanism, which avoids the artificial abstractions that stopped the August split. A0 was added after finding that recursive copies stop at the first skipped file.
-- 2026-09-27: A0, A and B went through three, five and three review rounds and were opened as drafts. B covers regular files only; symlink access times need capture before cp's first path lookup and moved to the C stage.
-- 2026-09-27: A Codex review found that A no longer linked later hard links when `-u --remove-destination` kept a destination that was a hard link to the source. Fixing it took several rounds of hard-link bookkeeping in the early `--remove-destination` branches and grew A to +563/−35. A was rewritten to the core fix (+264/−27), leaving those branches as upstream, reviewed again in three rounds and force-pushed to #14893.
-- 2026-10-03: The owner marked B ready for review. Sylvestre asked for a shorter test name and for a test of `-L` when the resolved source path cannot be used, where B now takes the target's attributes instead of the link's. B gained `test_cp_preserve_timestamps_dereference_deleted`, which copies `/dev/stdin` for a deleted open file and fails on the pre-B code; it is ignored under `wasi_runner`, where `/dev` is not visible. CodSpeed flagged two `factor` benchmarks on B; they are unrelated, and other PRs show the same regression.
-- 2026-10-03: A0 merged upstream as `e0e9b79b7` and `bd4f7348b`, identical to A's copies. A's own commit rebased cleanly onto `main` (`9076db2cb`), passed clippy and all 399 `test_cp` tests on Linux, and was force-pushed to #14893.
-- 2026-11-05: Sylvestre asked for A to be rebased. Upstream had added `verify_relative_symlink_in_cwd` beside A's `skip_unless_newer`; the conflict was textual, but the new check made `cp -s -u` with a relative source fail outside the current directory where GNU 9.7 skips a newer destination, so A now skips first in that case. B conflicted only in the spell-checker list, and its new test adopts upstream's `uutests::wasi_ignore(HostPathsNotVisible)` macro.
+- [ ] Get A and B reopened, rebased onto `main`, reviewed and tested natively and under wasmtime.
+- [ ] Implement C after B merges, then D.

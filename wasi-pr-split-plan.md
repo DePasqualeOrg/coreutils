@@ -2,7 +2,7 @@
 
 # WASI PR tracking
 
-`stacked-prs` is the downstream integration branch that `wasm-tools` builds for `swift-wasm-runtime`. It is not intended to be submitted as one PR. Its base is `upstream/main` at `db3d0177b` (December 26, 2026), and earlier tips are kept at `refs/maintenance/<date>/stacked-prs` and in the local `backup/` branches.
+`stacked-prs` is the downstream integration branch that `wasm-tools` builds for `swift-wasm-runtime`. It is not intended to be submitted as one PR. Its base is `upstream/main` at `db3d0177b` (December 26, 2026), and earlier tips are kept at `refs/maintenance/<date>/stacked-prs`.
 
 ## Layers
 
